@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dot Walls</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#fff;font-family:monospace;padding:calc(20px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom))}
+h1{font-size:28px;margin-bottom:4px}
+p{font-size:13px;color:#999;margin-bottom:16px}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:460px;margin:auto}
+#grid canvas{width:100%;border-radius:20px;display:block}
+button{border:0;border-radius:30px;padding:16px;font:600 15px monospace;background:#fff;color:#000}
+#nav{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px}#nav button{flex:1}#more{background:#d71921;color:#fff}h1{letter-spacing:3px}#grid canvas{border:1px solid #333}
+#view{display:none;position:fixed;inset:0;background:#000}
+#view canvas{width:100%;height:100%;object-fit:cover}
+#bar{position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px}
+#bar button{flex:1}
+#tip{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;text-align:center;font-size:13px;text-shadow:0 1px 4px #000}
+</style>
+</head>
+<body>
+<h1>Dot Walls</h1>
+<p>Нажми на вариант, который нравится</p>
+<div id="grid"></div>
+<div id="nav"><button id="theme">Тёмные</button><button id="more">Ещё 4 варианта</button></div>
+<div id="view">
+ <canvas id="big"></canvas>
+ <div id="tip"></div>
+ <div id="bar"><button id="back">Назад</button><button id="save">Сохранить</button><button id="clean">Для скрина</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const dpr=window.devicePixelRatio||1;
+const W=Math.round(screen.width*dpr)||1080,H=Math.round(screen.height*dpr)||2400;
+const r=(a,b)=>a+Math.random()*(b-a);
+let x,light=false,n=0;
+const dot=(px,py,s,col)=>{x.fillStyle=col;x.beginPath();x.arc(px,py,s,0,7);x.fill()};
+function grid(step,fn){for(let j=step/2;j<H;j+=step)for(let i=step/2;i<W;i+=step)fn(i,j)}
+const styles=[
+ // точечный шар
+ (fg,dim)=>{const cx=W*r(.35,.65),cy=H*r(.4,.65),R=W*r(.3,.45),s=W/36;
+  grid(s,(i,j)=>{const d=Math.hypot(i-cx,j-cy);if(d<R)dot(i,j,s*.45*(1-d/R*.75),fg);else dot(i,j,s*.06,dim)});
+  dot(cx+R*.75,cy-R*.75,W*.05,'#d71921')},
+ // волны
+ (fg)=>{const s=W/32,a=r(2,7),b=r(2,7),p=r(0,6);
+  grid(s,(i,j)=>{const v=(Math.sin(i/W*a+p)+Math.cos(j/H*b*3+p)+2)/4;dot(i,j,s*.44*v,fg)})},
+ // глифы
+ (fg)=>{x.strokeStyle=fg;x.lineCap='round';x.lineWidth=W*.028;
+  const cx=W/2,cy=H*.55;
+  for(let k=1;k<=4;k++){const a=r(0,6);x.beginPath();x.arc(cx,cy,W*.1*k,a,a+r(1,4.5));x.stroke()}
+  x.beginPath();x.moveTo(cx,cy+W*.5);x.lineTo(cx,cy+W*r(.6,.8));x.stroke();
+  dot(cx,cy,W*.035,'#d71921')},
+ // блоки из точек
+ (fg,dim)=>{const s=W/24;
+  grid(s,(i,j)=>dot(i,j,s*.08,dim));
+  for(let n=0;n<7;n++){const bx=Math.floor(r(0,20)),by=Math.floor(r(H/s*.3,H/s-8)),w=Math.floor(r(2,8)),h=Math.floor(r(2,7)),col=n==6?'#d71921':fg;
+   for(let i=0;i<w;i++)for(let j=0;j<h;j++)dot((bx+i+.5)*s,(by+j+.5)*s,s*.38,col)}}
+];
+function paint(c){
+ c.width=W;c.height=H;x=c.getContext('2d');
+ x.fillStyle=light?'#eeeeea':'#000';x.fillRect(0,0,W,H);
+ styles[n++%styles.length](light?'#111':'#f2f2f2',light?'#bbb':'#444');
+}
+function fill(){
+ $('grid').innerHTML='';
+ for(let i=0;i<4;i++){const c=document.createElement('canvas');paint(c);c.onclick=()=>open(c);$('grid').appendChild(c)}
+}
+function open(src){
+ const b=$('big');b.width=W;b.height=H;b.getContext('2d').drawImage(src,0,0);
+ $('tip').textContent='';$('view').style.display='block';
+}
+$('more').onclick=fill;
+$('theme').onclick=e=>{light=!light;e.target.textContent=light?'Светлые':'Тёмные';fill()};
+$('back').onclick=()=>$('view').style.display='none';
+$('save').onclick=()=>{
+ try{const a=document.createElement('a');a.href=$('big').toDataURL('image/png');a.download='dotwall_'+Date.now()+'.png';document.body.appendChild(a);a.click();a.remove();
+ $('tip').textContent='Если файла нет в «Загрузках», нажми «Для скрина»'}
+ catch(e){$('tip').textContent='Не вышло. Нажми «Для скрина»'}
+};
+$('clean').onclick=e=>{e.stopPropagation();$('bar').style.display=$('tip').style.display='none'};
+$('big').onclick=()=>{$('bar').style.display='flex';$('tip').style.display='block'};
+fill();
+</script>
+</body>
+</html>
