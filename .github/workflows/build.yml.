@@ -33,6 +33,7 @@ jobs:
           X
           cat > app/src/main/AndroidManifest.xml <<'X'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.SET_WALLPAPER"/>
             <application android:label="Dot Walls" android:theme="@android:style/Theme.Black.NoTitleBar">
               <activity android:name=".Main" android:exported="true">
                 <intent-filter>
@@ -46,6 +47,11 @@ jobs:
           cat > app/src/main/java/my/dotwalls/Main.java <<'X'
           package my.dotwalls;
           import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.app.WallpaperManager;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.webkit.JavascriptInterface;
           import android.content.ContentValues;
           import android.net.Uri;
           import android.os.Bundle;
@@ -61,8 +67,26 @@ jobs:
                   WebView w = new WebView(this);
                   w.getSettings().setJavaScriptEnabled(true);
                   w.setDownloadListener((url, agent, disposition, mime, length) -> save(url));
+                  w.addJavascriptInterface(this, "App");
                   setContentView(w);
                   w.loadUrl("file:///android_asset/dot_walls.html");
+              }
+              @JavascriptInterface
+              public void setWallpaper(String url) {
+                  String[] items = {"Главный экран", "Экран блокировки", "Оба"};
+                  int[] flags = {WallpaperManager.FLAG_SYSTEM, WallpaperManager.FLAG_LOCK, WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK};
+                  runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Куда поставить?")
+                      .setItems(items, (d, i) -> apply(url, flags[i])).show());
+              }
+              void apply(String url, int flag) {
+                  try {
+                      byte[] data = Base64.decode(url.substring(url.indexOf(',') + 1), Base64.DEFAULT);
+                      Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
+                      WallpaperManager.getInstance(this).setBitmap(bmp, null, true, flag);
+                      Toast.makeText(this, "Обои установлены", Toast.LENGTH_SHORT).show();
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Не получилось", Toast.LENGTH_SHORT).show();
+                  }
               }
               void save(String url) {
                   try {
